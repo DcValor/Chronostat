@@ -1,0 +1,315 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="light">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <title>ChronoSat — Satellite Route Timelapse Generator</title>
+  <meta name="description" content="Turn your Google Maps Timeline.json into a clean, glitch-free satellite timelapse video with exact dates and live kilometres. 100% client-side and private." />
+  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='16' fill='%23059669'/%3E%3Cpath d='M16 44 C24 22, 36 42, 48 20' fill='none' stroke='%23ffffff' stroke-width='5' stroke-linecap='round'/%3E%3Ccircle cx='48' cy='20' r='5' fill='%23a7f3d0'/%3E%3C/svg%3E" />
+  <link rel="stylesheet" href="./css/styles.css" />
+</head>
+<body>
+  <!-- Top Header -->
+  <header class="topbar">
+    <div class="brand">
+      <div class="brand-logo" aria-hidden="true">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+          <circle cx="12" cy="12" r="9"></circle>
+          <path d="M7 15c2.5-6 5.5 1 10-6"></path>
+          <circle cx="17" cy="9" r="1.5" fill="currentColor"></circle>
+        </svg>
+      </div>
+      <div>
+        <div class="brand-title">ChronoSat <span class="badge-ver">v2</span></div>
+        <div class="brand-sub">Satellite Route Timelapse Studio</div>
+      </div>
+    </div>
+
+    <div class="topbar-actions">
+      <span class="privacy-pill" title="All parsing and rendering happens locally in your browser">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="11" width="18" height="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg>
+        <span>100% Local</span>
+      </span>
+
+      <button id="themeToggleBtn" class="icon-btn" type="button" aria-label="Toggle light or dark mode" title="Toggle theme">
+        <svg class="icon-sun" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M4.93 19.07l1.41-1.41M17.66 6.34l1.41-1.41"/></svg>
+        <svg class="icon-moon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 12.79A9 9 0 1 1 11.21 3a7 7 0 0 0 9.79 9.79z"/></svg>
+      </button>
+
+      <button id="headerExportBtn" class="btn btn-primary" type="button" disabled>
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polygon points="23 7 16 12 23 17 23 7"/><rect x="1" y="5" width="15" height="14" rx="2"/></svg>
+        <span id="headerExportLabel">Export 30s</span>
+      </button>
+    </div>
+  </header>
+
+  <!-- Hidden Accessible File Input (Works reliably on Mobile & Desktop) -->
+  <input id="timelineFileInput" class="sr-only" type="file" accept=".json,application/json,text/plain,*/*" />
+
+  <!-- Main Workspace -->
+  <main class="workspace">
+    <!-- Stage / Canvas Column -->
+    <section class="stage-column">
+      <div id="canvasShell" class="canvas-shell ratio-16-9">
+        <canvas id="mapCanvas" width="1280" height="720"></canvas>
+
+        <!-- Empty State Overlay -->
+        <div id="emptyOverlay" class="empty-overlay">
+          <div id="stageDropZone" class="empty-card">
+            <div class="empty-icon">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+                <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/>
+                <polyline points="17 8 12 3 7 8"/>
+                <line x1="12" y1="3" x2="12" y2="15"/>
+              </svg>
+            </div>
+            <h1>Create Your Satellite Route Timelapse</h1>
+            <p>Drop your Google Maps <strong>Timeline.json</strong> or <strong>Records.json</strong> to generate a clean, spike-free route video with exact dates and live kilometres.</p>
+
+            <label for="timelineFileInput" class="btn btn-primary btn-lg upload-trigger">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/></svg>
+              Select Timeline (.json)
+            </label>
+
+            <details class="export-guide">
+              <summary>How to export Timeline.json on Android / iOS</summary>
+              <ol>
+                <li>Open phone <strong>Settings</strong> &rarr; <strong>Location</strong> &rarr; <strong>Location Services</strong> &rarr; <strong>Timeline</strong>.</li>
+                <li>Tap <strong>Export Timeline data</strong> and save <code>Timeline.json</code> to your device.</li>
+                <li>Tap <strong>Select Timeline (.json)</strong> above. Your file never leaves your device.</li>
+              </ol>
+            </details>
+          </div>
+        </div>
+
+        <!-- Recording / Pre-warming Overlay -->
+        <div id="exportOverlay" class="export-overlay hidden">
+          <div class="export-modal">
+            <div class="spinner"></div>
+            <h2 id="exportTitle">Preparing Satellite Tiles...</h2>
+            <p id="exportSub">Pre-loading imagery so your video has zero blank tiles.</p>
+            <div class="progress-track">
+              <div id="exportProgressBar" class="progress-fill" style="width: 0%"></div>
+            </div>
+            <div class="export-meta">
+              <span id="exportPct">0%</span>
+              <button id="cancelExportBtn" class="btn btn-ghost btn-sm" type="button">Cancel</button>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Playback Bar -->
+      <div class="playback-bar">
+        <button id="playPauseBtn" class="btn btn-primary btn-icon-text" type="button" disabled>
+          <svg id="playIcon" viewBox="0 0 24 24" fill="currentColor"><polygon points="6 4 20 12 6 20 6 4"/></svg>
+          <svg id="pauseIcon" class="hidden" viewBox="0 0 24 24" fill="currentColor"><rect x="6" y="4" width="4" height="16"/><rect x="14" y="4" width="4" height="16"/></svg>
+          <span id="playPauseText">Play</span>
+        </button>
+
+        <button id="restartBtn" class="icon-btn" type="button" title="Restart" aria-label="Restart playback" disabled>
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="1 4 1 10 7 10"/><path d="M3.51 15a9 9 0 1 0 2.13-9.36L1 10"/></svg>
+        </button>
+
+        <div class="scrubber-wrap">
+          <input id="scrubber" type="range" min="0" max="1000" value="0" disabled aria-label="Timeline playback position" />
+          <div class="scrubber-labels">
+            <span id="curTimeLabel">00:00</span>
+            <span id="liveDatePreview">No file loaded</span>
+            <span id="totalTimeLabel">00:30</span>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Studio Controls Sidebar -->
+    <aside class="controls-column">
+
+      <!-- Card 1: Location Data & GPS Cleanup -->
+      <section class="card">
+        <div class="card-head">
+          <h2>1. Location Data</h2>
+          <button id="clearDataBtn" class="text-btn hidden" type="button">Clear</button>
+        </div>
+
+        <label id="sidebarDropZone" for="timelineFileInput" class="dropzone">
+          <div class="dropzone-icon">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/></svg>
+          </div>
+          <div class="dropzone-copy">
+            <strong id="fileNameLabel">Upload Timeline.json</strong>
+            <span id="fileMetaLabel">Supports Android Timeline.json, Records.json &amp; Semantic History</span>
+          </div>
+        </label>
+
+        <!-- Cleanup Stats Pill -->
+        <div id="cleanupBox" class="info-box hidden">
+          <div class="info-row">
+            <span class="dot dot-green"></span>
+            <strong id="scanRangeText">-</strong>
+          </div>
+          <div id="cleanupSummaryText" class="info-sub">-</div>
+        </div>
+
+        <!-- GPS Cleanup Mode -->
+        <div class="field-row">
+          <label for="cleanupModeSelect">GPS Glitch Filter</label>
+          <select id="cleanupModeSelect" disabled>
+            <option value="trip-clean" selected>Trip-Clean (Recommended)</option>
+            <option value="strict">Strict Spike Removal</option>
+            <option value="raw">Raw Breadcrumbs</option>
+          </select>
+        </div>
+      </section>
+
+      <!-- Card 2: Time Frame -->
+      <section class="card">
+        <div class="card-head">
+          <h2>2. Time Frame</h2>
+          <span id="windowDaysBadge" class="mini-badge">-</span>
+        </div>
+
+        <div id="presetGroup" class="preset-grid">
+          <button type="button" class="chip active" data-preset="full" disabled>Full</button>
+          <button type="button" class="chip" data-preset="1m" disabled>1 Mo</button>
+          <button type="button" class="chip" data-preset="6m" disabled>6 Mo</button>
+          <button type="button" class="chip" data-preset="1y" disabled>1 Yr</button>
+          <button type="button" class="chip" data-preset="2y" disabled>2 Yr</button>
+        </div>
+
+        <div class="date-grid">
+          <div class="date-field">
+            <label for="startDateInput">From</label>
+            <input id="startDateInput" type="date" disabled />
+          </div>
+          <div class="date-field">
+            <label for="endDateInput">To</label>
+            <input id="endDateInput" type="date" disabled />
+          </div>
+        </div>
+
+        <div id="dateNotice" class="notice hidden"></div>
+
+        <!-- Mini Activity Histogram -->
+        <div class="histogram-wrap">
+          <div class="histogram-head">
+            <span>Activity Density</span>
+            <span id="windowStatsLabel">0 trips &bull; 0.0 km</span>
+          </div>
+          <canvas id="histogramCanvas" width="320" height="46"></canvas>
+        </div>
+
+        <label class="toggle-row">
+          <span>Start odometer at 0.0 km for window</span>
+          <input id="odometerResetToggle" type="checkbox" checked disabled />
+        </label>
+      </section>
+
+      <!-- Card 3: Camera, Trail & Routing -->
+      <section class="card">
+        <div class="card-head">
+          <h2>3. Camera &amp; Trail</h2>
+        </div>
+
+        <div class="field-row">
+          <label for="cameraModeSelect">Camera Mode</label>
+          <select id="cameraModeSelect" disabled>
+            <option value="follow" selected>Smart Follow Cam (Auto-Zoom)</option>
+            <option value="fit">Fit Entire Route (Overview)</option>
+          </select>
+        </div>
+
+        <div class="field-row">
+          <label for="trailStyleSelect">Trail Style</label>
+          <select id="trailStyleSelect" disabled>
+            <option value="comet" selected>Fading Comet + Soft History</option>
+            <option value="mode">Mode-Colored (Bike / Car / Walk)</option>
+            <option value="glow">Persistent Neon Glow</option>
+          </select>
+        </div>
+
+        <div class="field-row">
+          <label for="pacingModeSelect">Time Pacing</label>
+          <select id="pacingModeSelect" disabled>
+            <option value="smart" selected>Smart Activity (Skip Pauses)</option>
+            <option value="linear">Strict Calendar Time</option>
+          </select>
+        </div>
+
+        <div class="field-row">
+          <label for="mapStyleSelect">Map Layer</label>
+          <select id="mapStyleSelect" disabled>
+            <option value="esri-hybrid" selected>Satellite + Labels (Export Safe)</option>
+            <option value="esri-sat">Pure Satellite (No Labels)</option>
+            <option value="google-hybrid">Google Satellite (Preview)</option>
+            <option value="carto-dark">Dark Map (High Contrast)</option>
+          </select>
+        </div>
+
+        <label class="toggle-row">
+          <span>Smooth curved paths (Catmull-Rom)</span>
+          <input id="smoothCurveToggle" type="checkbox" checked disabled />
+        </label>
+
+        <!-- Optional Real Road Snapping -->
+        <div class="road-snap-box">
+          <button id="snapRoadsBtn" class="btn btn-outline btn-full" type="button" disabled>
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 19L9 5M15 5l5 14M12 6v2M12 11v2M12 16v2"/></svg>
+            <span id="snapRoadsLabel">Snap Active Window to Roads (OSRM)</span>
+          </button>
+          <div id="snapRoadsHint" class="micro-hint">Best for 1-day to 1-month windows (&le; 120 trips).</div>
+        </div>
+      </section>
+
+      <!-- Card 4: Video Export -->
+      <section class="card">
+        <div class="card-head">
+          <h2>4. Video Export</h2>
+        </div>
+
+        <div class="field-grid-2">
+          <div class="field-col">
+            <label for="aspectSelect">Aspect Ratio</label>
+            <select id="aspectSelect" disabled>
+              <option value="16:9" selected>16:9 Landscape</option>
+              <option value="9:16">9:16 Reels / Shorts</option>
+              <option value="1:1">1:1 Square</option>
+            </select>
+          </div>
+          <div class="field-col">
+            <label for="durationSelect">Duration</label>
+            <select id="durationSelect" disabled>
+              <option value="15">15 sec</option>
+              <option value="30" selected>30 sec</option>
+              <option value="45">45 sec</option>
+              <option value="60">60 sec</option>
+            </select>
+          </div>
+        </div>
+
+        <div class="field-row">
+          <label for="qualitySelect">Resolution</label>
+          <select id="qualitySelect" disabled>
+            <option value="720" selected>720p HD (Fast / Mobile Friendly)</option>
+            <option value="1080">1080p Full HD</option>
+          </select>
+        </div>
+
+        <button id="exportBtn" class="btn btn-primary btn-full btn-lg" type="button" disabled>
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polygon points="23 7 16 12 23 17 23 7"/><rect x="1" y="5" width="15" height="14" rx="2"/></svg>
+          <span id="exportBtnLabel">Export 30s Timelapse Video</span>
+        </button>
+      </section>
+
+    </aside>
+  </main>
+
+  <!-- Modular Client-Side Scripts (No Build Step, Zero CDNs) -->
+  <script defer src="./js/parser.js"></script>
+  <script defer src="./js/router.js"></script>
+  <script defer src="./js/tiles.js"></script>
+  <script defer src="./js/renderer.js"></script>
+  <script defer src="./js/recorder.js"></script>
+  <script defer src="./js/app.js"></script>
+</body>
+</html>
